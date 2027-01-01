@@ -1,9 +1,11 @@
-**Drive Tiger 1.0.0** is the first release: six overdrive pedals in one plugin, each simulated from its circuit.
+**Drive Tiger 1.1.0** adds two pedals, for eight in all.
 
-- High Roller OD, OD - '79, Infinity Drive, Klone, Daisy Drive and Cyan Screamer
-- The panel shows each pedal's own controls
-- 0 samples of reported latency, with 4x oversampling
-- VST3 plugin, made to go in front of an amp simulator such as Teal
+- **Nephrite**: a buffered overdrive that blends clean signal with the drive. BODY toggle (NORMAL, THIN, FAT) and CLIPPING toggle (SILICON, NONE, LED)
+- **Euphony**: a smooth, touch-sensitive overdrive with uneven MOSFET, Schottky and germanium clipping, and a VOICE knob for the low end
+- Three-way toggles on the panel: click the position you want
+- Klone: fixed rare samples where the solver ran out of tries
+
+Sessions saved with 1.0.0 load as before.
 
 ### Downloads
 | File | Contents |

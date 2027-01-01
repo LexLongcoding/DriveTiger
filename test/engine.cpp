@@ -43,7 +43,7 @@ int main(int n, char** a) {
                 if (b == 1000) l[3] = NAN; if (b == 1001) r[5] = INFINITY;
                 p.run(in, out, B); for (int i = 0; i < B; i++) for (float q : {yl[i], yr[i]}) { if (!std::isfinite(q)) nan++; else pk = std::max(pk, std::fabs(q)); } }
             armed = false; const double cpu = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() / 12; worst = std::max(worst, cpu); long miss = 0; int it = 0; for (auto& c : p.ch) for (auto& q : c.bank) { miss += q.misses; it = std::max(it, q.worstIterations); }
-            std::printf("%6.0f Hz  nonfinite=%ld  allocations=%ld  peak %.0f  unsolved samples %ld  worst iterations %d  cpu (true stereo, everything moving) %.0f %%\n", fs, nan, allocs, pk, miss, it, cpu * 100); bad |= nan || allocs; }
+            std::printf("%6.0f Hz  nonfinite=%ld  allocations=%ld  peak %.0f  unsolved samples %ld  worst iterations %d  cpu (true stereo, everything moving) %.0f %%\n", fs, nan, allocs, pk, miss, it, cpu * 100); bad |= nan || allocs || miss; }
         // switching pedals and flicking controls on a held note must not click
         p.par[pModel] = 0; for (int k = 1; k < pCount; k++) p.par[k] = kParams[k].def; p.prepare(48000);
         for (int k = 0; k < kNumPedals * 2; k++) { std::vector<float> s(4800); p.par[pModel] = (float)(k % kNumPedals); const auto y = run(p, s); float q = 0; for (float w : y) q = std::max(q, std::fabs(w)); if (q > 1e-3) { std::printf("switching to %s in silence leaves a %.4f V bump\n", kPedals[k % kNumPedals]->name, q); } }

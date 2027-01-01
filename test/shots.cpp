@@ -9,7 +9,7 @@ struct Shot : NanoStandaloneWindow, IdleCallback, TigerHost {
     void uiBegin(int) override {} void uiSet(int, float) override {} void uiEnd(int) override {}
     void click(float x, float y) { const float s = getWidth() / TigerUI::W; ui.mouse(true, x * s, y * s); ui.mouse(false, x * s, y * s); }
     void setup() { for (int i = 0; i < pCount; i++) ui.v[i] = kParams[i].def; ui.open = false; if (step < kNumPedals) ui.v[pModel] = (float)step;
-        if (step == 4) ui.v[pSwitch1] = 1; if (step == 0) { ui.v[pKnob] = 7; ui.v[pKnob + 3] = 3; }
+        if (step == 4) ui.v[pSwitch1] = 1; if (step == 6) { ui.v[pSwitch1] = .5f; click(365, 452); } if (step == 0) { ui.v[pKnob] = 7; ui.v[pKnob + 3] = 3; }
         if (step == kNumPedals) { click(280, 168); ui.motion(280 * getWidth() / 560.f, 300 * getWidth() / 560.f); } if (step == kNumPedals + 1) { ui.v[pModel] = 3; click(280, 690); ui.motion(1, 1); } }
     void idleCallback() override { repaint(); }
     // Advances only on frames that were really drawn. The picture is read back from the previous frame's buffer.

@@ -1,6 +1,6 @@
 # Drive Tiger
 
-Six overdrive pedals in one, each simulated from its circuit. Pick a pedal from the drop-down and the panel shows that pedal's own controls. VST3 plugin, made to sit in front of an amp simulator such as [Teal](https://github.com/LexLongcoding/TealAmp).
+Eight overdrive pedals in one, each simulated from its circuit. Pick a pedal from the drop-down and the panel shows that pedal's own controls. VST3 plugin, made to sit in front of an amp simulator such as [Teal](https://github.com/LexLongcoding/TealAmp).
 
 ![Drive Tiger](docs/img/high-roller-od.jpg)
 
@@ -19,14 +19,16 @@ The **[User Manual (PDF)](docs/DriveTiger-User-Manual.pdf)** covers installation
 | Klone | Gain, Treble, Output | TL072 x2, 1N34A germanium, clean blend, +16.2 / -8.6 V rails |
 | Daisy Drive | Drive, Tone, Volume, Hi Cut switch | LM833N, 1N914 two each way, 2N5457 output stage |
 | Cyan Screamer | Drive, Tone, Volume | TL072, 1N914 two each way |
+| Nephrite | Drive, Tone, Volume, Body and Clipping toggles | JRC4558 x2, 2SK246 input buffer, clean blend, +9 / -8.6 V rails; 1N4148, LED or no clipping diodes |
+| Euphony | Drive, Tone, Volume, Voice | AD712, two 2N7000 as diodes with BAT41 and 1N34A, uneven clipping |
 
 ## How it works
 
 - **The whole pedal is one circuit.** `dsp/Circuit.h` reads a netlist (parts and node names) and solves it with nodal analysis, trapezoidal capacitors and a Newton solver for diodes, transistors and op-amp clipping. Stages load each other and pots interact as they do on the board.
-- **Checked against ngspice.** `test/validate_spice.py` runs every pedal in both simulators. Over 30 settings the worst difference is -52 dB, or about 0.25 %.
+- **Checked against ngspice.** `test/validate_spice.py` runs every pedal in both simulators. Over 49 settings, including every toggle position, the worst difference is -52 dB, or about 0.25 %.
 - **Checked against the layouts.** `test/validate_layouts.py` rebuilds the three stripboard circuits from hole positions, cuts and links, and confirms the netlists are the same circuits.
 - **Low latency.** 0 samples reported. The 4x oversampling filters delay the signal by about 0.08 ms at 48 kHz.
-- **Light.** About 4 to 7 % of one core per pedal at 48 kHz on the build server.
+- **Light.** About 4 to 11 % of one core per pedal at 48 kHz on the build server.
 
 1.0 at the plugin input is treated as 1 volt at the guitar jack, as in Teal and Big Puff. The pedals are level-matched with the knobs at noon.
 
@@ -55,6 +57,8 @@ inline const PedalDef MyPedal = { "My Pedal", "TL072, 1N914 x2", {{Drive, "DRIVE
 
 The drop-down, the panel and the host's names update themselves. There is room for 32 pedals with up to six knobs and two switches each, and adding one does not change the plugin's parameter list. Parts available: resistors, capacitors, pots, switched capacitors, op-amps, diodes, JFETs and NPN transistors. New part models go in `dsp/Parts.h`.
 
+For a three-way toggle, give the control three position names, bottom to top, and say which position connects a part: `c.switchedC("k", "0", 330e-9, Switch1, 2, 3)` is position 2 of 0 to 2. `dsp/pedals/Nephrite.h` has both kinds, for capacitors and for diodes.
+
 ## Building
 
 | System | Command |
@@ -71,7 +75,7 @@ GitHub Actions builds all three systems and runs [pluginval](https://github.com/
 
 The source is under the [MIT license](LICENSE). `dpf/` and the fonts keep their own terms.
 
-- Stripboard layouts: IvIark, [tagboardeffects.blogspot.com](http://tagboardeffects.blogspot.com). Schematics: ElectroSmash, irmcdermott and PCBWay.
+- Stripboard layouts: IvIark, [tagboardeffects.blogspot.com](http://tagboardeffects.blogspot.com). Schematics: ElectroSmash, irmcdermott, PCBWay and Build Your Own Clone (Nephrite).
 - [DPF](https://github.com/DISTRHO/DPF) and pugl (ISC), NanoVG (zlib). Fonts: Anton and Barlow Condensed (SIL Open Font License).
 
 Drive Tiger is an independent project, not affiliated with or endorsed by any pedal maker.

@@ -15,13 +15,13 @@ struct TigerUI {
     explicit TigerUI(TigerHost& h) : host(h) { for (int i = 0; i < pCount; i++) v[i] = kParams[i].def; }
 
     // ---------------------------------------------------------------- layout
-    struct Item { int param; const char* label; float x, y, r; bool sw; };
+    struct Item { int param; const char* label; float x, y, r; bool sw; const std::vector<const char*>* steps; };
     std::vector<Item> items() const {
         std::vector<Item> out; const auto& c = kPedals[pedalIndex(v[pModel])]->controls; const int n = (int)c.size();
         const bool one = n <= 3; const int top = one ? n : (n + 1) / 2 + (n == 4 ? 1 : 0);
         for (int i = 0; i < n; i++) { const bool first = i < top; const int row = first ? top : n - top, k = first ? i : i - top; const float r = one ? 66 : 58, gap = row > 2 ? 152 : 170;
             const bool sw = c[i].slot >= Switch1;
-            out.push_back({sw ? pSwitch1 + c[i].slot - Switch1 : pKnob + c[i].slot, c[i].label, W / 2 + (k - (row - 1) * .5f) * gap, one ? 372.f : first ? 300.f : 474.f, r, sw}); }
+            out.push_back({sw ? pSwitch1 + c[i].slot - Switch1 : pKnob + c[i].slot, c[i].label, W / 2 + (k - (row - 1) * .5f) * gap, one ? 372.f : first ? 300.f : 474.f, r, sw, &c[i].steps}); }
         return out;
     }
     static constexpr float bx = 92, by = 146, bw = W - 184, bh = 44, footX = W / 2, footY = 690, footR = 46;
@@ -35,7 +35,7 @@ struct TigerUI {
         if (inBox()) { open = true; return; }
         if (std::hypot(mx - footX, my - footY) < footR) { once(pBypass, v[pBypass] > .5f ? 0 : 1); return; }
         for (const Item& i : items()) if (hit(i)) {
-            if (i.sw) { once(i.param, v[i.param] > .5f ? 0 : 1); return; }
+            if (i.sw) { once(i.param, i.steps->size() == 3 ? (my < i.y - 11 ? 1.f : my > i.y + 11 ? 0.f : .5f) : v[i.param] > .5f ? 0 : 1); return; }      // three-way: click the position you want
             if (lastHit == i.param && now - lastTime < .35) { once(i.param, kParams[i.param].def); lastHit = -1; return; }   // double-click resets
             lastHit = i.param; lastTime = now; drag = i.param; dragValue = v[drag]; dragY = my; dragX = mx; host.uiBegin(drag); return; }
         lastHit = -1;
@@ -113,13 +113,16 @@ private:
         if (show) std::snprintf(b, sizeof b, "%.1f", v[i.param]);
         text(g, show ? b : i.label, i.x, i.y + i.r + 25, 21, show ? Color(255, 150, 50) : cream, 1.2f);
     }
-    void drawSwitch(NanoVG& g, const Item& i) {       // chrome bat toggle
-        const bool on = v[i.param] > .5f; const float y = i.y, d = on ? -1 : 1;
+    void drawSwitch(NanoVG& g, const Item& i) {       // chrome bat toggle, on/off or three-way
+        const bool three = i.steps->size() == 3; const float y = i.y, pos = three ? switchPosition(v[i.param]) : v[i.param] > .5f ? 1.f : 0.f, d = (1 - 2 * pos) * 24;
         g.beginPath(); g.circle(i.x, y, 21); g.fillPaint(g.linearGradient(i.x - 14, y - 20, i.x + 14, y + 20, Color(228, 228, 226), Color(92, 92, 92))); g.fill();
         g.beginPath(); g.circle(i.x, y, 13); g.fillColor(Color(26, 26, 26)); g.fill();
-        g.lineCap(NanoVG::ROUND); g.beginPath(); g.moveTo(i.x, y); g.lineTo(i.x, y + d * 24); g.strokeWidth(12); g.strokeColor(Color(120, 120, 120)); g.stroke();
-        g.beginPath(); g.moveTo(i.x - 1.5f, y); g.lineTo(i.x - 1.5f, y + d * 24); g.strokeWidth(6); g.strokeColor(Color(236, 236, 234)); g.stroke(); g.lineCap(NanoVG::BUTT);
-        text(g, "ON", i.x + 40, y - 20, 16, on ? Color(255, 150, 50) : dim, .8f); text(g, "OFF", i.x + 40, y + 20, 16, on ? dim : cream, .8f);
+        if (d) { g.lineCap(NanoVG::ROUND); g.beginPath(); g.moveTo(i.x, y); g.lineTo(i.x, y + d); g.strokeWidth(12); g.strokeColor(Color(120, 120, 120)); g.stroke();
+            g.beginPath(); g.moveTo(i.x - 1.5f, y); g.lineTo(i.x - 1.5f, y + d); g.strokeWidth(6); g.strokeColor(Color(236, 236, 234)); g.stroke(); g.lineCap(NanoVG::BUTT); }
+        else { g.beginPath(); g.circle(i.x, y, 8.5f); g.fillPaint(g.radialGradient(i.x - 2, y - 3, 1, 9, Color(250, 250, 248), Color(128, 128, 128))); g.fill(); }      // the bat points at you
+        const Color lit(255, 150, 50);
+        if (three) for (int k = 0; k < 3; k++) { const bool on = pos == k / 2.f; g.fontSize(16); g.textLetterSpacing(.8f); g.textAlign(NanoVG::ALIGN_LEFT | NanoVG::ALIGN_MIDDLE); g.fillColor(on ? lit : dim); g.text(i.x + 28, y + 22 - 22 * k, (*i.steps)[k], nullptr); }
+        else { text(g, "ON", i.x + 40, y - 20, 16, pos > 0 ? lit : dim, .8f); text(g, "OFF", i.x + 40, y + 20, 16, pos > 0 ? dim : cream, .8f); }
         text(g, i.label, i.x, y + 56, 21, cream, 1.2f);
     }
 };

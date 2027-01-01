@@ -41,12 +41,13 @@ public:
         if (a != w) res.push_back({a, w, 0, slot, ohms, +1, t});
         if (w != b) res.push_back({w, b, 0, slot, ohms, -1, t});
     }
-    // A capacitor that is only connected while a switch is on.
-    void switchedC(const char* a, const char* b, double farads, int slot) { cap.push_back({node(a), node(b), farads, 1.0, slot}); }
+    // A capacitor that is only connected while a switch is on, or while a multi-position switch points at `position` (0..positions-1).
+    void switchedC(const char* a, const char* b, double farads, int slot, int position = 1, int positions = 2) { cap.push_back({node(a), node(b), farads, 1.0, slot, position, positions}); }
 
     // nForward diodes in series pointing a -> b, and nReverse in series pointing b -> a (0 = none).
-    void diodes(const char* a, const char* b, const DiodeModel& d, int nForward, int nReverse) {
-        Port p; p.kind = Port::Diode; p.a = node(a); p.b = node(b);
+    // With a slot they are only connected while that switch points at `position`.
+    void diodes(const char* a, const char* b, const DiodeModel& d, int nForward, int nReverse, int slot = -1, int position = 1, int positions = 2) {
+        Port p; p.slot = slot; p.pos = position; p.of = positions; p.kind = Port::Diode; p.a = node(a); p.b = node(b);
         p.If = nForward ? d.Is : 0; p.af = d.N * Vt * std::max(1, nForward);
         p.Ir = nReverse ? d.Is : 0; p.ar = d.N * Vt * std::max(1, nReverse); p.nf = nForward; p.nr = nReverse; p.dm = &d;
         port.push_back(p);
@@ -118,12 +119,12 @@ public:
         std::string t; char b[512]; auto n = [&](int k) { return k < 0 ? std::string("0") : "n_" + names[k]; };
         auto put = [&](const char* f, auto... a) { std::snprintf(b, sizeof b, f, a...); t += b; };
         for (size_t k = 0; k < res.size(); k++) put("R%zu %s %s %.9g\n", k, n(res[k].a).c_str(), n(res[k].b).c_str(), 1 / conduct(res[k]));
-        for (size_t k = 0; k < cap.size(); k++) if (cap[k].slot < 0 || x[cap[k].slot] > .5) put("C%zu %s %s %.9g\n", k, n(cap[k].a).c_str(), n(cap[k].b).c_str(), cap[k].c);
+        for (size_t k = 0; k < cap.size(); k++) if (enabled(cap[k])) put("C%zu %s %s %.9g\n", k, n(cap[k].a).c_str(), n(cap[k].b).c_str(), cap[k].c);
         for (size_t k = 0; k < vsrc.size(); k++) put("V%zu %s 0 %.9g\n", k, n(vsrc[k].a).c_str(), vsrc[k].v);
         for (size_t k = 0; k < isrc.size(); k++) put("I%zu %s 0 %.9g\n", k, n(isrc[k].a).c_str(), isrc[k].v);
         for (size_t k = 0; k < oa.size(); k++) { put("G%zu 0 %s %s %s %.9g\n", k, n(oa[k].x).c_str(), n(oa[k].p).c_str(), n(oa[k].m).c_str(), oa[k].gm); put("E%zu %s 0 %s 0 1\n", k, n(oa[k].o).c_str(), n(oa[k].x).c_str()); }
         for (size_t k = 0; k < port.size(); k++) { const Port& p = port[k]; const std::string a = n(p.a), c = n(p.b);
-            if (p.kind == Port::Diode) {
+            if (p.kind == Port::Diode) { if (!enabled(p)) continue;
                 if (p.nf) put("DF%zu %s %s MF%zu\n.model MF%zu D(IS=%.9g N=%.9g)\n", k, a.c_str(), c.c_str(), k, k, p.If, p.af / Vt);
                 if (p.nr) put("DR%zu %s %s MR%zu\n.model MR%zu D(IS=%.9g N=%.9g)\n", k, c.c_str(), a.c_str(), k, k, p.Ir, p.ar / Vt); }
             else if (p.kind == Port::Clamp) put("VH%zu h%zu 0 %.9g\nVL%zu l%zu 0 %.9g\nDH%zu %s h%zu MC%zu\nDL%zu l%zu %s MC%zu\n.model MC%zu D(IS=%g N=%.9g)\n", k, k, p.hi, k, k, p.lo, k, a.c_str(), k, k, k, k, a.c_str(), k, k, ClampI, ClampV / Vt);
@@ -142,11 +143,11 @@ public:
 private:
     static constexpr double Vt = 0.025852, ClampI = 2e-5, ClampV = 0.05;
     struct Res { int a, b; double g; int slot; double ohms; int dir; Taper t; };
-    struct Cap { int a, b; double c, memory; int slot; };                    // memory 1 = trapezoidal
+    struct Cap { int a, b; double c, memory; int slot, pos = 1, of = 2; };                    // memory 1 = trapezoidal
     struct Src { int a; double v; };
     struct Amp { int p, m, x, o; double gm; };
     struct Port { enum Kind { Diode, Clamp, JfetGS, BjtBE, Second } kind = Diode; int a = -1, b = -1; double If = 0, af = 1, Ir = 0, ar = 1, hi = 0, lo = 0;
-                  int nf = 0, nr = 0; const DiodeModel* dm = nullptr; const JfetModel* jm = nullptr; const BjtModel* bm = nullptr; };
+                  int nf = 0, nr = 0, slot = -1, pos = 1, of = 2; const DiodeModel* dm = nullptr; const JfetModel* jm = nullptr; const BjtModel* bm = nullptr; };
 
     std::vector<std::string> names; std::vector<Res> res; std::vector<Cap> cap; std::vector<Src> vsrc, isrc; std::vector<Amp> oa; std::vector<Port> port;
     int nn = 0, nu = 0, ns = 0, np = 0, nIn = -1, nOut = -1; bool ok = false; double fs = 192000;
@@ -161,6 +162,7 @@ private:
         for (size_t k = 0; k < names.size(); k++) if (names[k] == name) return (int)k;
         names.push_back(name); return (int)names.size() - 1;
     }
+    template <class T> bool enabled(const T& q) const { return q.slot < 0 || (q.of == 2 ? x[q.slot] > .5 : (int)(x[q.slot] * (q.of - 1) + .5)) == q.pos; }
     double conduct(const Res& r) const {
         if (r.slot < 0) return r.g;
         const double t = taper(r.t, x[r.slot]); return 1 / (r.ohms * (r.dir > 0 ? t : 1 - t) + 2.0);     // 2 ohms of contact resistance at the end stops
@@ -173,7 +175,7 @@ private:
         auto g2 = [&](int a, int b, double g) { if (a >= 0) A[a][a] += g; if (b >= 0) A[b][b] += g; if (a >= 0 && b >= 0) { A[a][b] -= g; A[b][a] -= g; } };
         for (int k = 0; k < nn; k++) A[k][k] += 1e-12;
         for (const Res& r : res) g2(r.a, r.b, conduct(r));
-        for (int k = 0; k < ns; k++) { const Cap& c = cap[k]; const bool on = c.slot < 0 || x[c.slot] > .5;
+        for (int k = 0; k < ns; k++) { const Cap& c = cap[k]; const bool on = enabled(c);
             gc[k] = bias || !on ? 1e-12 : (1 + c.memory) * c.c * fs; g2(c.a, c.b, gc[k]);
             if (c.a >= 0) A[c.a][nu + k] += 1; if (c.b >= 0) A[c.b][nu + k] -= 1; }
         int row = nn; const int U = nu + ns, K = U + 1, I = U + 2;
@@ -207,6 +209,10 @@ private:
         if (to > crit && std::fabs(to - from) > 2 * a) { if (from > 0) { const double q = 1 + (to - from) / a; return q > 0 ? from + a * std::log(q) : crit; } return a * std::log(to / a); }
         return to;
     }
+    static double limitDrain(double from, double to) {                       // SPICE's rule for the drain of a FET: no wild swings, and through zero in small steps
+        if (from >= 3.5) return to > from ? std::min(to, 3 * from + 2) : to < 3.5 ? std::max(to, 2.0) : to;
+        return to > from ? std::min(to, 4.0) : std::max(to, -.5);
+    }
     static double expo(double q) { return std::exp(std::min(q, 80.0)); }
 
     // Newton solve for the voltages across, and currents through, every nonlinear part.
@@ -220,7 +226,7 @@ private:
             double g[MaxPorts], cr[MaxPorts];                                // slope, and cross-slope to the partner port
             for (int j = 0; j < np; j++) { const Port& q = port[j]; cr[j] = 0;
                 switch (q.kind) {
-                case Port::Diode: { const double f = q.If ? q.If * expo(v[j] / q.af) : 0, r = q.Ir ? q.Ir * expo(-v[j] / q.ar) : 0;
+                case Port::Diode: { if (!enabled(q)) { i[j] = g[j] = 0; break; } const double f = q.If ? q.If * expo(v[j] / q.af) : 0, r = q.Ir ? q.Ir * expo(-v[j] / q.ar) : 0;
                     i[j] = f - q.If - r + q.Ir; g[j] = f / q.af + r / q.ar + 1e-13; break; }
                 case Port::Clamp: if (v[j] < q.hi - 1 && v[j] > q.lo + 1) { i[j] = g[j] = 0; break; }
                     { const double f = ClampI * expo((v[j] - q.hi) / ClampV), r = ClampI * expo((q.lo - v[j]) / ClampV); i[j] = f - r; g[j] = (f + r) / ClampV; } break;
@@ -250,13 +256,16 @@ private:
             for (int m = 0; m < np; m++) if (g[m] == 0) { double q = r[m]; for (int a = 0; a < na; a++) q += kg(m, act[a]) * d[act[a]]; d[m] = q; }
 
             double err = 0; bool limited = false;
-            for (int j = 0; j < np; j++) { const Port& q = port[j]; double t = v[j] + d[j]; const double want = t;
+            for (int j = 0; j < np; j++) { const Port& q = port[j]; double t = v[j] + d[j];
+                const double want = t;
                 switch (q.kind) {
-                case Port::Diode: if (t > 0 && q.If) t = limit(v[j], t, q.af, critical(q.af, q.If)); else if (t < 0 && q.Ir) t = -limit(-v[j], -t, q.ar, critical(q.ar, q.Ir)); break;
+                case Port::Diode: if (!enabled(q)) { v[j] = d[j] = 0; continue; }          // disconnected: nothing to wait for, and it starts from rest when it is switched in
+                                  if (t > 0 && q.If) t = limit(v[j], t, q.af, critical(q.af, q.If)); else if (t < 0 && q.Ir) t = -limit(-v[j], -t, q.ar, critical(q.ar, q.Ir)); break;
                 case Port::Clamp: if (t > q.hi) t = v[j] < q.hi ? std::min(t, q.hi + 2 * ClampV) : std::min(t, v[j] + 2 * ClampV); else if (t < q.lo) t = v[j] > q.lo ? std::max(t, q.lo - 2 * ClampV) : std::max(t, v[j] - 2 * ClampV); break;
                 case Port::JfetGS: t = limit(v[j], t, Vt, .5); break;
                 case Port::BjtBE: t = limit(v[j], t, Vt, critical(Vt, q.bm->Is)); break;
-                case Port::Second: if (port[j - 1].kind == Port::BjtBE) t = limit(v[j], t, Vt, critical(Vt, port[j - 1].bm->Is)); break; }
+                case Port::Second: if (port[j - 1].kind == Port::JfetGS) t = v[j] < 0 ? -limitDrain(-v[j], -t) : limitDrain(v[j], t);
+                                   else t = limit(v[j], t, Vt, critical(Vt, port[j - 1].bm->Is)); break; }
                 if (t != want) limited = true; err = std::max(err, std::fabs(t - v[j])); d[j] = t - v[j]; v[j] = t; }
             // carry the last step into the currents, so they match the final voltages to second order
             if ((err < 1e-5 && !limited) || it + 1 >= maxIter) {
@@ -268,5 +277,5 @@ private:
         }
         worstIterations = std::max(worstIterations, it + 1);
     }
-    static double critical(double a, double Is) { return a * std::log(a * 1e-6 / Is); }
+    static double critical(double a, double Is) { return a * std::max(2.0, std::log(a * 1e-6 / Is)); }      // never below 2a, where the step limit would stall (germanium)
 };

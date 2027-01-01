@@ -1,4 +1,4 @@
-DRIVE TIGER  v1.0.0   Six overdrive pedals, simulated from their circuits
+DRIVE TIGER  v1.1.0   Eight overdrive pedals, simulated from their circuits
 
 INSTALL
   Windows:  copy the whole DriveTiger.vst3 folder to  C:\Program Files\Common Files\VST3
@@ -10,6 +10,7 @@ INSTALL
 PLAY
   Put Drive Tiger on your guitar track, before the amp simulator, and turn on input monitoring.
   Click the name to choose a pedal. Drag knobs up and down; hold Shift for fine steps; double-click to reset.
+  On a three-way toggle, click the position you want.
   The footswitch turns the pedal on and off.
 
 The manual has everything else. Credits and licenses are in the licenses folder.

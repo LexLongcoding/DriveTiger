@@ -13,7 +13,7 @@ struct Channel {
 
     Channel() { bank.resize(kNumPedals); for (int k = 0; k < kNumPedals; k++) { kPedals[k]->build(bank[k]); bank[k].R("out", "0", kAmpInput); bank[k].finish(); } }
 
-    static double target(const float* p, int s) { return s < NumKnobs ? p[pKnob + s] / 10 : (p[pSwitch1 + s - Switch1] > .5f ? 1 : 0); }
+    static double target(const float* p, int s) { return s < NumKnobs ? p[pKnob + s] / 10 : switchPosition(p[pSwitch1 + s - Switch1]); }
 
     void prepare(double rate, const float* p) {
         fs = std::min(768000., std::max(8000., rate)); os = fs < 80000 ? 4 : fs < 160000 ? 2 : 1; count = 0;
