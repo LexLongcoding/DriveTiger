@@ -8,9 +8,11 @@
 #include "pedals/Klone.h"
 #include "pedals/DaisyDrive.h"
 #include "pedals/CyanScreamer.h"
+#include "pedals/Nephrite.h"
+#include "pedals/Euphony.h"
 
 inline const PedalDef* const kPedals[] = {
-    &HighRollerOD, &OD79, &InfinityDrive, &Klone, &DaisyDrive, &CyanScreamer,
+    &HighRollerOD, &OD79, &InfinityDrive, &Klone, &DaisyDrive, &CyanScreamer, &Nephrite, &Euphony,
 };
 constexpr int kNumPedals = (int)(sizeof kPedals / sizeof *kPedals);
 constexpr int kMaxPedals = 32;                              // size of the host's model parameter; leaves room without shifting automation

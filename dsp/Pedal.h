@@ -8,7 +8,7 @@ enum Slot { Drive = 0, Tone, Volume, Knob4, Knob5, Knob6, Switch1, Switch2, NumS
 constexpr int NumKnobs = 6;
 static_assert(NumSlots == Circuit::Slots, "slots");
 
-struct Control { Slot slot; const char* label; };           // shown on the panel in this order
+struct Control { Slot slot; const char* label; std::vector<const char*> steps = {}; };     // shown on the panel in this order; steps = names of a three-way toggle's positions, bottom to top
 struct PedalDef {
     const char* name;                                       // shown in the drop-down
     const char* info;                                       // one line under it

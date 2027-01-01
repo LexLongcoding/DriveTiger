@@ -2,13 +2,14 @@
 """Compare every pedal with ngspice running the same netlist. Usage: validate_spice.py path/to/check"""
 import subprocess, sys, tempfile, numpy as np
 CHECK = sys.argv[1] if len(sys.argv) > 1 else "/tmp/check"
-NAMES = ["High Roller OD", "OD - '79", "Infinity Drive", "Klone", "Daisy Drive", "Cyan Screamer"]
+NAMES = ["High Roller OD", "OD - '79", "Infinity Drive", "Klone", "Daisy Drive", "Cyan Screamer", "Nephrite", "Euphony"]
 #        drive tone vol  k4  k5  k6 sw1 sw2   volts  Hz
 CASES = [((.5, .5, .5, .5, .5, .5, 0, 0), .1, 220), ((1, .8, .7, .8, .2, .5, 0, 0), .3, 110),
          ((.1, .2, .9, .2, .8, .5, 1, 0), .5, 1000), ((1, 1, 1, 1, 1, .5, 0, 0), .02, 3000), ((.7, 0, .5, 0, 0, .5, 1, 0), 1.0, 82)]
+TOGGLES = {"Nephrite": [((.7, .6, .6, .5, .5, .5, a, b), .15, 220) for a in (0, .5, 1) for b in (0, .5, 1)]}      # every toggle position
 FS, T0 = 192000, .6; worst = -200
 for k, name in enumerate(NAMES):
-    for x, A, f in CASES:
+    for x, A, f in CASES + TOGGLES.get(name, []):
         T = T0 + max(.02, 3 / f); args = [str(k), str(FS), str(A), str(f), str(T)] + [str(v) for v in x]
         deck = subprocess.run([CHECK, "spice"] + args, capture_output=True, text=True).stdout
         mine = np.array(subprocess.run([CHECK, "run"] + args, capture_output=True, text=True).stdout.split(), float)

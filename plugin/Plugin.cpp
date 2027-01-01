@@ -10,14 +10,16 @@ protected:
     const char* getDescription() const override { return "Overdrive pedals simulated from their circuits."; }
     const char* getMaker() const override { return "LexLongcoding"; }
     const char* getLicense() const override { return "MIT"; }
-    uint32_t getVersion() const override { return d_version(1, 0, 0); }
+    uint32_t getVersion() const override { return d_version(1, 1, 0); }
     void initAudioPort(bool input, uint32_t i, AudioPort& port) override { port.groupId = kPortGroupStereo; Plugin::initAudioPort(input, i, port); }
     void initParameter(uint32_t i, Parameter& q) override {
         if (i == pBypass) { q.initDesignation(kParameterDesignationBypass); return; }
         const ParamInfo& k = kParams[i]; q.hints = kParameterIsAutomatable; q.name = k.name; q.symbol = k.symbol;
         q.ranges.def = k.def; q.ranges.min = k.min; q.ranges.max = k.max;
         if (i >= pKnob && i <= pSwitch2 && !slotInUse(i <= pSwitch1 - 1 ? i - pKnob : Switch1 + i - pSwitch1)) q.hints |= kParameterIsHidden;   // reserved for future pedals
-        if (i == pSwitch1 || i == pSwitch2) q.hints |= kParameterIsBoolean | kParameterIsInteger;
+        if (i == pSwitch1 || i == pSwitch2) {                                 // three positions; on/off switches use the outer two, so the range is still 0 to 1
+            static const char* const names[3] = {"Down / Off", "Middle", "Up / On"}; auto* e = new ParameterEnumerationValue[3];
+            for (int n = 0; n < 3; n++) { e[n].value = n / 2.f; e[n].label = names[n]; } q.enumValues.count = 3; q.enumValues.restrictedMode = true; q.enumValues.values = e; }
         if (i == pModel) { q.hints |= kParameterIsInteger; auto* e = new ParameterEnumerationValue[kNumPedals];
             for (int n = 0; n < kNumPedals; n++) { e[n].value = (float)n; e[n].label = kPedals[n]->name; } q.enumValues.count = kNumPedals; q.enumValues.values = e; }
     }
